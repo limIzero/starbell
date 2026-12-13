@@ -1,6 +1,6 @@
 'use strict';
 // Only serve artwork from this game, below this site's path.
-importScripts('catalog.js');
+importScripts('scripts/catalog.js');
 const prefix=new URL('art/',self.registration.scope).href;
 self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()));
 self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
