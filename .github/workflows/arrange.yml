@@ -1,0 +1,44 @@
+name: Arrange Starbell
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  arrange:
+    if: github.repository == 'limIzero/starbell' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Organize the reviewed static site
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from hashlib import sha256
+          root = Path('.')
+          packs = sorted(root.glob('isle-*.bin'))
+          shots = sorted(root.glob('*.jpg'))
+          assert len(packs) == 67 and len(shots) == 42
+          moves = {"index.html":"index.html","game.js":"scripts/game.js","game.css":"styles/game.css","catalog.js":"scripts/catalog.js","logo.webp":"assets/logo.webp","island.js":"art-worker.js"}
+          changes = {"index.html":{"game.js":"scripts/game.js","game.css":"styles/game.css","island.js":"art-worker.js","catalog.js":"scripts/catalog.js","logo.webp":"assets/logo.webp","'art/'+key":"new URL('art/'+key,document.baseURI).href"},"island.js":{"catalog.js":"scripts/catalog.js"},"catalog.js":{"fetch(name,":"fetch('assets/packs/'+name,"}}
+          for p in packs:
+              moves[p.name] = 'assets/packs/' + p.name
+          for p in shots:
+              moves[p.name] = 'docs/screenshots/' + p.name
+          moves['overview.md'] = 'README.md'
+          for src, dst in moves.items():
+              p = Path(src)
+              if src in changes:
+                  text = p.read_text(encoding='utf8')
+                  for old, new in changes[src].items():
+                      text = text.replace(old, new)
+                  p.write_text(text, encoding='utf8')
+              if src != dst:
+                  Path(dst).parent.mkdir(parents=True, exist_ok=True)
+                  p.rename(dst)
+          lines = [str(p)+' '+sha256(p.read_bytes()).hexdigest()+chr(10) for p in root.rglob('*') if not p.parts[0].startswith('.') and p.is_file()]
+          assert len(lines) == 116
+          assert sha256(''.join(sorted(lines)).encode()).hexdigest() == '6480301ed4056ef43a7d93deee10aa21ef771c42da8f64eddc0e6a6cf2bfbf15'
+          PY
+          git add -A -- '*.jpg' '*.bin' '*.webp' '*.js' '*.css' index.html README.md overview.md scripts styles assets docs
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Organize game assets, scripts and styles and add playable screenshot galleries'
+          git push origin HEAD:main
